@@ -48,6 +48,10 @@ FONDEO = os.environ.get('XAU_FONDEO_NOMBRE', 'FTMO 10K')
 FONDEO_CAP = float(os.environ.get('XAU_FONDEO_CAPITAL', 10000))
 FONDEO_RIESGO = float(os.environ.get('XAU_FONDEO_RIESGO', 0.015))
 FONDEO_EXTRA = float(os.environ.get('XAU_FONDEO_RIESGO_EXTRA', FONDEO_RIESGO))   # señales fuera de horario (no validadas)
+# Escalera de riesgo por saldo (decisión de Lucas, 2026-11-25; OPERATIVA §31): «saldo mínimo:riesgo», de mayor a menor.
+# Ej. '10000:0.03,9500:0.015,0:0.01' → 3 % con saldo ≥ 10.000 $, 1,5 % entre 9.500 y 9.999 $, 1 % por debajo.
+# El monitor no ve el saldo de MT5: el aviso da los lotes de cada escalón y Lucas usa el de su saldo.
+ESCALERA = [(float(a), float(b)) for a, b in (x.split(':') for x in os.environ.get('XAU_FONDEO_ESCALERA', '').split(',') if ':' in x)]
 PREFIJO = ''
 
 
@@ -553,6 +557,15 @@ def msg_senal(s, bal=CUENTA, fuera=False):
               f"si A llega a TP y B a BE: <b>+{fgA:.0f} $</b> · si llegan los dos: <b>+{fgA + fgB:.0f} $</b>"]
     else:
         l += [f"⚖️ Si salta el SL: <b>−{frA:.0f} $</b> ({frA / FONDEO_CAP:.1%}) · si llega al TP: <b>+{fgA:.0f} $</b>"]
+    if ESCALERA and not fuera:
+        l += ["", "📉 <b>Escalera de riesgo · usa la fila de tu saldo en MT5</b>"]
+        for i, (smin, r) in enumerate(ESCALERA):
+            sA, sB = lotes_fondeo(s, r)
+            perd = usd(sA, abs(s['entry'] - s['slA'])) + (usd(sB, abs(s['entry'] - s['slB'])) if sB else 0)
+            tramo = (f"saldo ≥ {smin:,.0f} $" if i == 0 else
+                     f"{smin:,.0f}–{ESCALERA[i - 1][0] - 1:,.0f} $" if smin > 0 else f"menos de {ESCALERA[i - 1][0]:,.0f} $").replace(',', '.')
+            l += [f"{'👉' if r == rf else '▫️'} {tramo} → {r:.1%}: A <b>{sA:.2f}</b>" + (f" + B <b>{sB:.2f}</b>" if sB else "")
+                  + f" lotes · −{perd:.0f} $"]
     l += [f"📏 Límites {FONDEO}: pérdida diaria máx. {FONDEO_CAP * 0.05:.0f} $ · total {FONDEO_CAP * 0.10:.0f} $. "
           + ("Tras 1 pérdida en el día, no operes más." if FONDEO_RIESGO >= 0.025 else "Tras 2 pérdidas en el día, no operes más.")]
     return (aviso_fuera() if fuera else '') + '\n'.join(l)

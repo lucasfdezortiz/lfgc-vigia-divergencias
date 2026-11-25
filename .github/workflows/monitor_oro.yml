@@ -41,6 +41,7 @@ jobs:
           XAU_SIN_AVISO_MAC: '1'
           XAU_FONDEO_RIESGO: '0.03'        # FTMO 10K: 3 % por señal (decidido por Lucas el 2026-11-02)
           XAU_FONDEO_RIESGO_EXTRA: '0.005' # fuera de horario: 0,5 % (extra no validada)
+          XAU_FONDEO_ESCALERA: '10000:0.03,9500:0.015,0:0.01'  # escalera por saldo (Lucas, 2026-11-25; OPERATIVA §31)
           AVISOS_ISSUE: '1'                # copia de cada aviso en la issue n.º 1
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4
