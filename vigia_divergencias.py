@@ -26,6 +26,7 @@ import json, math, os, sys, time, urllib.request, urllib.parse, datetime as dt
 import numpy as np, pandas as pd
 import fvg_ict as FVG
 import momentum_gl as GL
+import diarias as DI   # nocturna del oro y RSI2 del US100 (OPERATIVA §34)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 ESTADO = os.environ.get('VIGIA_ESTADO') or os.path.join(AQUI, 'data', 'vigia_divergencias.json')
@@ -483,7 +484,9 @@ TELEGRAM_TODO = os.environ.get('VIGIA_TELEGRAM_TODO') == '1'
 def operativo(plano):
     # solo la orden de compra o venta (🆕 PREPARADA) del Momentum GL de 5 min en el US100; el cierre de las 16:00 NY
     # y el resto se archivan (petición de Lucas, 2026-11-18)
-    return 'MOMENTUM GL · US100 · 5 min' in plano and '🆕' in plano
+    # desde el 2026-12-08 también la compra (🆕) y el cierre (🔚) de la nocturna del oro y del RSI2 del US100 (§34)
+    return (('MOMENTUM GL · US100 · 5 min' in plano and '🆕' in plano) or
+            (('NOCTURNA · ORO' in plano or 'RSI2 · US100' in plano) and ('🆕' in plano or '🔚' in plano)))
 
 
 def tg(texto):
@@ -621,6 +624,7 @@ def main(prueba=False, informe=False, todas=True):
                 gl_avisos(d_us, tf, mins, tfl, ahora, enviados, salida, hoy)
             except Exception as ex:
                 errores.append(f'Momentum GL US100 {tf}: {ex}')
+    DI.avisos(ahora, estado, salida, errores)         # estrategias diarias (§34): solo actúan a sus horas
     salida.sort(key=lambda x: x[0])
     mensajes = [m for _, m in salida]
     if toca_informe:

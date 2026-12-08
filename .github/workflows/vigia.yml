@@ -40,6 +40,8 @@ jobs:
           TELEGRAM_CHAT: ${{ secrets.TELEGRAM_CHAT }}
           VIGIA_ESTADO: estado/vigia.json
           VIGIA_FONDEO_RIESGO: '0.005'     # divergencias: 0,5 % (extra no validada)
+          VIGIA_NOCHE_RIESGO: '0.005'      # nocturna del oro: 0,5 % (OPERATIVA §34, Lucas 2026-12-08)
+          VIGIA_RSI2_RIESGO: '0.005'       # RSI2 del US100: 0,5 % (OPERATIVA §34, Lucas 2026-12-08)
           AVISOS_ISSUE: '2'                # copia de los avisos del oro en la issue n.º 2
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4
