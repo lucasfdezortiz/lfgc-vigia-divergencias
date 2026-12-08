@@ -52,6 +52,12 @@ FONDEO_EXTRA = float(os.environ.get('XAU_FONDEO_RIESGO_EXTRA', FONDEO_RIESGO))  
 # Ej. '10000:0.03,9500:0.015,0:0.01' → 3 % con saldo ≥ 10.000 $, 1,5 % entre 9.500 y 9.999 $, 1 % por debajo.
 # El monitor no ve el saldo de MT5: el aviso da los lotes de cada escalón y Lucas usa el de su saldo.
 ESCALERA = [(float(a), float(b)) for a, b in (x.split(':') for x in os.environ.get('XAU_FONDEO_ESCALERA', '').split(',') if ':' in x)]
+# Límites de la cuenta de fondeo en % del capital inicial (FTMO 1-Step: diaria 3 % desde el saldo de las 00:00 CE(S)T,
+# máxima 10 % arrastrada al cierre del día; OPERATIVA §32). En el 2-Step eran 5 % y 10 % fija.
+FONDEO_DIARIA = float(os.environ.get('XAU_FONDEO_DIARIA', 0.03))
+FONDEO_MAXIMA = float(os.environ.get('XAU_FONDEO_MAXIMA', 0.10))
+FONDEO_ARRASTRE = os.environ.get('XAU_FONDEO_ARRASTRE', '1') == '1'
+pct = lambda r: f"{r * 100:.1f}".replace('.0', '').replace('.', ',') + ' %'
 PREFIJO = ''
 
 
@@ -407,7 +413,7 @@ def _cuerpo_nivel(e, p, operadas):
             f"{ok(e['adx_ok'])} ADX &gt; 20 en 1 hora (ahora {e['adx']:.1f})",
             f"{ok(dentro)} Precio dentro de la zona (retroceso ahora {p['retr_ahora']*100:.0f} %, hace falta 33–67 %)",
             f"{ok(en_horario(e['t']))} Hora de señales validadas ({hora_es(ini)}–{hora_es(fin)} España)",
-            f"{ok(operadas == 0)} Sin operación v2.3 hoy (máximo 1 al día con el 3 %)",
+            f"{ok(operadas == 0)} Sin operación v2.3 hoy (máximo 1 al día con el {pct(FONDEO_RIESGO)})",
             f"⬜ Gatillo en 5 min: EMA 9 cruza {'por debajo' if d < 0 else 'por encima'} de la EMA 21 con el "
             f"histograma MACD {'rojo' if d < 0 else 'verde'}, al cierre de la vela"]
 
@@ -488,7 +494,7 @@ def msg_control(e, prov=None, operadas=0):
     l = [f"📊 <b>PUNTO DE CONTROL · {hora_es(e['t'])}</b>",
          f"💰 XAUUSD {px(e['precio'])}",
          SEP,
-         "1️⃣ <b>v2.3 · oro</b> · la única al 3 %",
+         f"1️⃣ <b>v2.3 · oro</b> · la única al {pct(FONDEO_RIESGO)}",
          f"Diario {ico(d)} · Horario {ico(e['h1'])} · ADX {e['adx']:.1f} {'✅' if e['adx_ok'] else '⚠️ (&lt; 20)'}",
          f"5 min: EMA 9 {'&gt;' if e['ema_f'] > e['ema_s'] else '&lt;'} EMA 21 {a_favor(e['ema_f'] - e['ema_s'])} · "
          f"MACD {e['macd_hist']:+.2f} {a_favor(e['macd_hist'])}",
@@ -512,7 +518,7 @@ def msg_control(e, prov=None, operadas=0):
           SEP, "3️⃣ <b>Nasdaq · Momentum GL (Gian Luca)</b> · 5 y 15 min · extra al 0,5 % · en observación", *bloque_gl(),
           SEP, "4️⃣ <b>Divergencias (Trullás)</b> · XAUUSD, EURUSD, US100, DXY y BTC · extra al 0,5 %",
           "Solo en 5 y 15 min, y solo la orden que preparar (🆕) o su cancelación; en el oro, con su nota de fiabilidad 🟢 / 🟡 / 🔴.",
-          "<i>Solo la 🚨 SEÑAL v2.3 va al 3 %; las demás son extras al 0,5 % y decides tú.</i>"]
+          f"<i>Solo la 🚨 SEÑAL v2.3 va al {pct(FONDEO_RIESGO)}; las demás son extras al 0,5 % y decides tú.</i>"]
     return '\n'.join(l)
 
 
@@ -566,8 +572,11 @@ def msg_senal(s, bal=CUENTA, fuera=False):
                      f"{smin:,.0f}–{ESCALERA[i - 1][0] - 1:,.0f} $" if smin > 0 else f"menos de {ESCALERA[i - 1][0]:,.0f} $").replace(',', '.')
             l += [f"{'👉' if r == rf else '▫️'} {tramo} → {r:.1%}: A <b>{sA:.2f}</b>" + (f" + B <b>{sB:.2f}</b>" if sB else "")
                   + f" lotes · −{perd:.0f} $"]
-    l += [f"📏 Límites {FONDEO}: pérdida diaria máx. {FONDEO_CAP * 0.05:.0f} $ · total {FONDEO_CAP * 0.10:.0f} $. "
-          + ("Tras 1 pérdida en el día, no operes más." if FONDEO_RIESGO >= 0.025 else "Tras 2 pérdidas en el día, no operes más.")]
+    dia, tot = FONDEO_CAP * FONDEO_DIARIA, FONDEO_CAP * FONDEO_MAXIMA
+    l += [f"📏 Límites {FONDEO}: pérdida diaria máx. {dia:.0f} $ desde el saldo de las 00:00 · total {tot:.0f} $"
+          + (" bajo el mayor saldo al cierre de un día (arrastrado)." if FONDEO_ARRASTRE else "."),
+          f"🛡️ Antes de abrir: la pérdida si salta todo no puede pasar de (equity − límite del día en MetriX − 20 $). "
+          "Si no cabe, baja los lotes. Tras una pérdida de la v2.3, no más v2.3 hoy."]
     return (aviso_fuera() if fuera else '') + '\n'.join(l)
 
 

@@ -39,9 +39,11 @@ jobs:
           XAU_ESTADO: oro/estado.json
           XAU_DURACION_MIN: ${{ inputs.minutos || '300' }}
           XAU_SIN_AVISO_MAC: '1'
-          XAU_FONDEO_RIESGO: '0.03'        # FTMO 10K: 3 % por señal (decidido por Lucas el 2026-11-02)
+          XAU_FONDEO_NOMBRE: 'FTMO 1-Step 10K'
+          XAU_FONDEO_RIESGO: '0.015'       # FTMO 1-Step 10K: 1,5 % fijo por señal (Lucas, 2026-12-08; OPERATIVA §32)
           XAU_FONDEO_RIESGO_EXTRA: '0.005' # fuera de horario: 0,5 % (extra no validada)
-          XAU_FONDEO_ESCALERA: '10000:0.03,9500:0.015,0:0.01'  # escalera por saldo (Lucas, 2026-11-25; OPERATIVA §31)
+          XAU_FONDEO_DIARIA: '0.03'        # pérdida diaria máx. 3 % (300 $) desde el saldo de las 00:00 CE(S)T
+          XAU_FONDEO_MAXIMA: '0.10'        # pérdida máx. 10 % (1.000 $), arrastrada al cierre del día
           AVISOS_ISSUE: '1'                # copia de cada aviso en la issue n.º 1
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/cache/save@v4
