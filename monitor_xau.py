@@ -151,11 +151,12 @@ def operativo(plano):
     return '🚨 SEÑAL · ' in plano
 
 
-def tg(texto, foto=None, pie=None):
-    """Envia texto HTML; si hay grafico, se envia despues con un pie corto."""
+def tg(texto, foto=None, pie=None, sonar=False):
+    """Envia texto HTML; si hay grafico, se envia despues con un pie corto. sonar=True: llega a Telegram aunque no sea
+    una 🚨 SEÑAL (gestion de una v2.3 en horario: TP A, stops, runner y cierre diario; peticion de Lucas, 2026-12-10)."""
     texto = (f'🧪 <i>{PREFIJO}</i>\n' if PREFIJO else '') + texto
     plano = html.unescape(__import__('re').sub('<[^>]+>', '', texto))
-    if not (TELEGRAM_TODO or operativo(plano)):
+    if not (TELEGRAM_TODO or sonar or operativo(plano)):
         log('ARCHIVADO (no obliga a operar): ' + plano.replace('\n', ' | ')[:200])
         copia_github(plano)
         return
@@ -583,6 +584,7 @@ def msg_senal(s, bal=CUENTA, fuera=False):
 # ---------------------------------------------------------------- Gestion al segundo
 def gestionar(op, bid, ask, ahora):
     """Sigue la operacion avisada con el precio en vivo. Devuelve op o None al terminar."""
+    avisar = lambda texto: tg(texto, sonar=not op.get('fuera'))   # la gestion de una v2.3 en horario suena (2026-12-10)
     global OP_FUERA
     if op is None:
         return None
@@ -596,33 +598,33 @@ def gestionar(op, bid, ask, ahora):
         for pos in ('A', 'B'):
             if op[pos]:
                 cierre(pos, precio); op[pos] = False
-        tg(f"⏰ <b>CIERRE DIARIO · XAUUSD</b>\nSon las {hora_es(ahora)}: cierra a mercado lo que quede abierto ({px(precio)}).\n"
+        avisar(f"⏰ <b>CIERRE DIARIO · XAUUSD</b>\nSon las {hora_es(ahora)}: cierra a mercado lo que quede abierto ({px(precio)}).\n"
            f"Resultado estimado de la operación: <b>{op['res']:+.0f} $</b>")
         op['fin'] = ahora
         return None
     if op['A']:
         if (precio - op['slA']) * d <= 0:
             cierre('A', op['slA']); op['A'] = False
-            tg(f"❌ <b>STOP A · XAUUSD</b>\nSe ha tocado el SL de A en {px(op['slA'])} → <b>{usd(LOTE_A, (op['slA']-op['entry'])*d):+.0f} $</b>" + f(fA, (op['slA']-op['entry'])*d)
+            avisar(f"❌ <b>STOP A · XAUUSD</b>\nSe ha tocado el SL de A en {px(op['slA'])} → <b>{usd(LOTE_A, (op['slA']-op['entry'])*d):+.0f} $</b>" + f(fA, (op['slA']-op['entry'])*d)
                + ("\nEl runner B sigue abierto con su stop." if op['B'] else ''))
         elif (precio - op['tpA']) * d >= 0:
             cierre('A', op['tpA']); op['A'] = False
             if op['B']:
                 op['slB'] = op['entry']
-                tg(f"🎯 <b>TP A ALCANZADO · XAUUSD</b>\nA cerrada en {px(op['tpA'])} → <b>+{usd(LOTE_A, abs(op['tpA']-op['entry'])):.0f} $</b>"
+                avisar(f"🎯 <b>TP A ALCANZADO · XAUUSD</b>\nA cerrada en {px(op['tpA'])} → <b>+{usd(LOTE_A, abs(op['tpA']-op['entry'])):.0f} $</b>"
                    + f(fA, abs(op['tpA']-op['entry'])) + "\n"
                    f"👉 <b>Mueve ahora el SL de B a {px(op['entry'])}</b> (break-even). Objetivo B: {px(op['tpB'])}")
             else:
-                tg(f"🎯 <b>TP ALCANZADO · XAUUSD</b>\nPosición cerrada en {px(op['tpA'])} → <b>+{usd(LOTE_A, abs(op['tpA']-op['entry'])):.0f} $</b> ✅"
+                avisar(f"🎯 <b>TP ALCANZADO · XAUUSD</b>\nPosición cerrada en {px(op['tpA'])} → <b>+{usd(LOTE_A, abs(op['tpA']-op['entry'])):.0f} $</b> ✅"
                    + f(fA, abs(op['tpA']-op['entry'])))
     if op['B']:
         if (precio - op['slB']) * d <= 0:
             cierre('B', op['slB']); op['B'] = False
-            tg(f"ℹ️ <b>STOP B · XAUUSD</b>\nRunner cerrado en {px(op['slB'])} → <b>{usd(LOTE_B, (op['slB']-op['entry'])*d):+.0f} $</b>"
+            avisar(f"ℹ️ <b>STOP B · XAUUSD</b>\nRunner cerrado en {px(op['slB'])} → <b>{usd(LOTE_B, (op['slB']-op['entry'])*d):+.0f} $</b>"
                + f(fB, (op['slB']-op['entry'])*d))
         elif (precio - op['tpB']) * d >= 0:
             cierre('B', op['tpB']); op['B'] = False
-            tg(f"🏁 <b>OBJETIVO DEL RUNNER · XAUUSD</b>\nB cerrada en {px(op['tpB'])} → <b>+{usd(LOTE_B, abs(op['tpB']-op['entry'])):.0f} $</b> 🚀"
+            avisar(f"🏁 <b>OBJETIVO DEL RUNNER · XAUUSD</b>\nB cerrada en {px(op['tpB'])} → <b>+{usd(LOTE_B, abs(op['tpB']-op['entry'])):.0f} $</b> 🚀"
                + f(fB, abs(op['tpB']-op['entry'])))
     if not (op['A'] or op['B']):
         op['fin'] = ahora

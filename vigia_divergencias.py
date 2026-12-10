@@ -485,7 +485,10 @@ def operativo(plano):
     # solo la orden de compra o venta (🆕 PREPARADA) del Momentum GL de 5 min en el US100; el cierre de las 16:00 NY
     # y el resto se archivan (petición de Lucas, 2026-11-18)
     # desde el 2026-12-08 también la compra (🆕) y el cierre (🔚) de la nocturna del oro y del RSI2 del US100 (§34)
+    # desde el 2026-12-10 (petición de Lucas: «avísame cuándo comprar y vender») también el TP, el stop y el cierre de las
+    # 22:00 del GL de 5 min en el US100
     return (('MOMENTUM GL · US100 · 5 min' in plano and '🆕' in plano) or
+            ('US100 · Momentum GL · 5 min' in plano and any(x in plano for x in ('🔚', '🎯', '⛔'))) or
             (('NOCTURNA · ORO' in plano or 'RSI2 · US100' in plano) and ('🆕' in plano or '🔚' in plano)))
 
 
